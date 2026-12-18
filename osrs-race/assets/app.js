@@ -10,6 +10,7 @@
   const MAX_XP = 13034431; // level 99
   const CACHE_MIN = 10;     // minutes to cache player data
   const RATES_CACHE_H = 24;
+  const MIN_PACE_DAYS = 14; // need at least this much tracked history before projecting a max date
   const STORE_KEY = 'rtm.racers';
   const COLORS = ['#e8b64c', '#5fb0e8', '#6fcf6a', '#e2695a', '#b88cf0', '#f08cc4', '#4fd1c5', '#f0a35e'];
   const DEFAULT_SKILLS = ['attack', 'defence', 'strength', 'hitpoints', 'ranged', 'prayer', 'magic', 'cooking',
@@ -230,12 +231,57 @@
     const ttm = p.details.ttm;
     const ehpWeek = week && week.overall && week.overall.ehp ? week.overall.ehp.gained : 0;
     const xpWeek = week && week.overall && week.overall.experience ? week.overall.experience.gained : 0;
-    const daysToMax = ttm > 0 && ehpWeek > 0 ? ttm / (ehpWeek / 7) : (ttm === 0 ? 0 : Infinity);
+    const weekSpan = spanDays(p.gains.week);
+
+    // Max ETA: time to max ÷ the EHP per day that actually moved them toward max,
+    // measured over the longest window we have (up to 12 months), not one week.
+    const yr = p.gains.year;
+    const yrSpan = spanDays(yr);
+    let pace = null;
+    if (yr && yrSpan != null) {
+      const ehp = maxEhp(yr, names);
+      pace = { days: yrSpan, ehp, perDay: yrSpan >= MIN_PACE_DAYS ? ehp / yrSpan : null };
+    }
+    let daysToMax = null; // null = still loading / not enough history
+    if (ttm === 0) daysToMax = 0;
+    else if (pace && pace.perDay != null) daysToMax = pace.perDay > 0 ? ttm / pace.perDay : Infinity;
+    // For comparison only (shown on hover): the same maths using just the last 7 days.
+    const wkMax = weekSpan >= MIN_PACE_DAYS ? maxEhp(p.gains.week, names) / weekSpan : null;
+    const daysToMaxWeek = ttm > 0 && wkMax > 0 ? ttm / wkMax : null;
     return {
       n: names.length, maxed, totalLevel, maxTotal: names.length * 99,
-      pct: capped / (names.length * MAX_XP), ttm, ehpWeek, xpWeek, daysToMax, focus,
-      totalXp: sk.overall ? sk.overall.experience : null, hasWeek: !!week,
+      pct: capped / (names.length * MAX_XP), ttm, ehpWeek, xpWeek, weekSpan, daysToMax, daysToMaxWeek, pace, focus,
+      totalXp: sk.overall ? sk.overall.experience : null, hasWeek: !!week, hasYear: yr !== undefined,
     };
+  }
+
+  // How many days a gains window really covers (first to last hiscores snapshot inside it).
+  function spanDays(g) {
+    if (!g || !g.startsAt || !g.endsAt) return null;
+    return Math.max(0, (new Date(g.endsAt) - new Date(g.startsAt)) / 864e5);
+  }
+
+  // EHP gained that counts toward max: XP earned past 99 in a skill doesn't bring you closer.
+  function maxEhp(g, names) {
+    const sk = g && g.data && g.data.skills;
+    if (!sk) return 0;
+    let h = 0;
+    names.forEach((s) => {
+      const x = sk[s];
+      if (!x || !x.ehp || !x.experience || !(x.ehp.gained > 0) || !(x.experience.gained > 0)) return;
+      const start = Math.min(Math.max(0, x.experience.start || 0), MAX_XP);
+      const end = Math.min(Math.max(0, x.experience.end || 0), MAX_XP);
+      const below99 = Math.max(0, end - start);
+      h += x.ehp.gained * Math.min(1, below99 / x.experience.gained);
+    });
+    return h;
+  }
+
+  function paceLabel(days) {
+    return days >= 300 ? '12-month pace' : `${Math.max(1, Math.round(days))}-day pace (tracking since ${fmtShort(days)})`;
+  }
+  function fmtShort(daysAgo) {
+    return new Date(Date.now() - daysAgo * 864e5).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   }
 
   function standings() {
@@ -285,6 +331,20 @@
           ${s.focus.length > 1 ? `<div class="focus-others">${s.focus.slice(1, 5).map((f) => `<span class="focus-pill" data-skill="${f.skill}">${cap(f.skill)} ${f.ehp > 0 ? f.ehp.toFixed(1) + ' EHP' : '+' + fmtXp(f.xp)}</span>`).join('')}</div>` : ''}`;
       }
       const maxDays = s.daysToMax;
+      let etaV; let etaS; let etaTitle = '';
+      if (s.ttm === 0) { etaV = 'Maxed!'; etaS = ''; }
+      else if (!s.hasYear) { etaV = '…'; etaS = 'loading history'; }
+      else if (maxDays == null) { etaV = '—'; etaS = `needs ${MIN_PACE_DAYS}+ days of tracking`; }
+      else if (!isFinite(maxDays)) { etaV = '—'; etaS = `no progress toward max in the ${paceLabel(s.pace.days).replace(' pace', '')}`; }
+      else {
+        etaV = fmtDays(maxDays);
+        etaS = `${fmtDate(maxDays)} · ${paceLabel(s.pace.days)}`;
+        etaTitle = `${s.pace.ehp.toFixed(0)} EHP toward max in ${Math.round(s.pace.days)} days = ${s.pace.perDay.toFixed(2)} h/day.`
+          + (s.daysToMaxWeek ? ` At just the last 7 days' pace it would be ${fmtDays(s.daysToMaxWeek)}.` : '');
+      }
+      const wkDays = s.weekSpan;
+      const perDay = (v) => (wkDays >= 1 ? v / wkDays : null);
+      const wkNote = s.hasWeek && wkDays != null && wkDays < 1 ? `only ${Math.max(1, Math.round(wkDays * 24))} h of data` : '';
       return `<article class="racer-card" style="--accent:${accent}">
         <div class="rc-head">
           <h3 class="rc-name"><a href="https://wiseoldman.net/players/${encodeURIComponent(d.username)}" target="_blank" rel="noopener">${esc(d.displayName)}</a></h3>
@@ -295,10 +355,10 @@
         <div class="stat-row">
           <div class="stat"><div class="k">Time to max</div><div class="v">${fmtHours(s.ttm)}</div><div class="s">at EHP rates</div></div>
           <div class="stat"><div class="k">99s</div><div class="v">${s.maxed} / ${s.n}</div><div class="s">${s.n - s.maxed} to go</div></div>
-          <div class="stat"><div class="k">Max ETA</div><div class="v">${s.ttm === 0 ? 'Maxed!' : fmtDays(maxDays)}</div><div class="s">${s.ttm === 0 ? '' : (isFinite(maxDays) ? fmtDate(maxDays) + ' at this week’s pace' : 'no EHP this week')}</div></div>
+          <div class="stat" title="${esc(etaTitle)}"><div class="k">Max ETA</div><div class="v">${etaV}</div><div class="s">${etaS}</div></div>
           <div class="stat"><div class="k">Total XP</div><div class="v">${fmtXp(s.totalXp)}</div><div class="s">all skills</div></div>
-          <div class="stat"><div class="k">XP · 7 days</div><div class="v">${s.hasWeek ? fmtXp(s.xpWeek) : '…'}</div><div class="s">${s.hasWeek ? fmtXp(s.xpWeek / 7) + ' / day' : ''}</div></div>
-          <div class="stat"><div class="k">EHP · 7 days</div><div class="v">${s.hasWeek ? s.ehpWeek.toFixed(1) : '…'}</div><div class="s">${s.hasWeek ? (s.ehpWeek / 7).toFixed(1) + ' h / day' : ''}</div></div>
+          <div class="stat"><div class="k">XP · 7 days</div><div class="v">${s.hasWeek ? fmtXp(s.xpWeek) : '…'}</div><div class="s">${wkNote || (perDay(s.xpWeek) != null ? fmtXp(perDay(s.xpWeek)) + ' / day' : '')}</div></div>
+          <div class="stat"><div class="k">EHP · 7 days</div><div class="v">${s.hasWeek ? s.ehpWeek.toFixed(1) : '…'}</div><div class="s">${wkNote || (perDay(s.ehpWeek) != null ? perDay(s.ehpWeek).toFixed(1) + ' h / day' : '')}</div></div>
         </div>
         <div class="working"><h3>Currently working on</h3>${working}</div>
         <p class="muted" style="font-size:11px;margin:12px 0 0;display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -338,7 +398,7 @@
     if (g === null) return `<tr><td>${label}</td><td colspan="3" class="zero">unavailable</td></tr>`;
     const xp = g.experience ? g.experience.gained : 0; const ehp = g.ehp ? g.ehp.gained : 0;
     const cls = xp > 0 ? 'pos' : 'zero';
-    return `<tr><td>${label}</td><td class="${cls}">${xp > 0 ? '+' : ''}${fmtXp(xp)}</td><td class="${cls}">${ehp > 0 ? ehp.toFixed(2) : '0'}</td><td class="zero">${days > 1 ? fmtXp(xp / days) : '—'}</td></tr>`;
+    return `<tr><td>${label}</td><td class="${cls}">${xp > 0 ? '+' : ''}${fmtXp(xp)}</td><td class="${cls}">${ehp > 0 ? ehp.toFixed(2) : '0'}</td><td class="zero">${days >= 1 ? fmtXp(xp / days) : '—'}</td></tr>`;
   }
 
   function renderSkillPanel() {
@@ -366,12 +426,15 @@
       const week = pick('week'); const year = pick('year');
       const wxp = week && week.experience ? week.experience.gained : 0;
       const yxp = year && year.experience ? year.experience.gained : 0;
-      let pace = '';
+      // Paces use the days each window really covers, so newly tracked players aren't skewed.
+      const ws = spanDays(p.gains.week); const ys = spanDays(p.gains.year);
+      const lines = [];
       if (left > 0) {
-        if (wxp > 0) pace = `At this week’s pace (${fmtXp(wxp / 7)}/day): 99 in about <strong>${fmtDays(left / (wxp / 7))}</strong>.`;
-        else if (yxp > 0) pace = `No XP this week. At this year’s pace (${fmtXp(yxp / 365)}/day): 99 in about <strong>${fmtDays(left / (yxp / 365))}</strong>.`;
-        else if (year !== undefined) pace = 'No XP in this skill in the last year.';
+        if (wxp > 0 && ws >= 1) lines.push(`Last 7 days (${fmtXp(wxp / ws)}/day): 99 in about <strong>${fmtDays(left / (wxp / ws))}</strong>.`);
+        if (yxp > 0 && ys >= MIN_PACE_DAYS) lines.push(`${ys >= 300 ? 'Last 12 months' : `Last ${Math.round(ys)} days`} (${fmtXp(yxp / ys)}/day): 99 in about <strong>${fmtDays(left / (yxp / ys))}</strong>.`);
+        if (!lines.length && year !== undefined) lines.push(yxp > 0 ? 'Not enough tracking history yet for a pace.' : 'No XP in this skill in the tracked history.');
       }
+      const pace = lines.join('<br>');
       let hoursHtml;
       if (left === 0) hoursHtml = '<span class="maxed-tag">Maxed</span>';
       else if (hl.bonusOnly) hoursHtml = 'Bonus XP';
@@ -393,8 +456,8 @@
           <thead><tr><th>Gained</th><th>XP</th><th>EHP</th><th>Avg / day</th></tr></thead>
           <tbody>
             ${gainRow('Day (24h)', pick('day'), 1)}
-            ${gainRow('Week (7d)', week, 7)}
-            ${gainRow('Year (365d)', year, 365)}
+            ${gainRow('Week (7d)', week, ws)}
+            ${gainRow('Year (365d)', year, ys >= MIN_PACE_DAYS ? ys : null)}
           </tbody>
         </table>
         ${pace ? `<p class="pace">${pace}</p>` : ''}
@@ -436,6 +499,10 @@
     renderAll();
     try { p.gains.week = await apiGet(`/players/${enc}/gained?period=week`, CACHE_MIN, force); }
     catch (_) { p.gains.week = null; }
+    renderAll();
+    // The 12-month window drives the Max ETA, so it loads up front (day gains still wait for a skill click).
+    try { p.gains.year = await apiGet(`/players/${enc}/gained?period=year`, CACHE_MIN, force); }
+    catch (_) { p.gains.year = null; }
     renderAll();
   }
 
@@ -606,7 +673,11 @@
     wk.overall = sumG(wk); dy.overall = sumG(dy); yr.overall = sumG(yr);
     return {
       details: { username: keyOf(name), displayName: name, ttm, ehp: ehpSum, updatedAt: new Date(Date.now() - r() * 864e5).toISOString(), latestSnapshot: { data: { skills } } },
-      gains: { week: { data: { skills: wk } }, day: { data: { skills: dy } }, year: { data: { skills: yr } } },
+      gains: {
+        week: { startsAt: new Date(Date.now() - 7 * 864e5).toISOString(), endsAt: new Date().toISOString(), data: { skills: wk } },
+        day: { startsAt: new Date(Date.now() - 864e5).toISOString(), endsAt: new Date().toISOString(), data: { skills: dy } },
+        year: { startsAt: new Date(Date.now() - 365 * 864e5).toISOString(), endsAt: new Date().toISOString(), data: { skills: yr } },
+      },
     };
   }
 
