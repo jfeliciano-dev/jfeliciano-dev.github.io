@@ -28,9 +28,14 @@ jobs:
         run: |
           jq -r '.racers[]' osrs-race/racers.json | while IFS= read -r name; do
             enc=$(jq -rn --arg n "$name" '$n | ascii_downcase | @uri')
-            code=$(curl -s -o /tmp/wom.json -w '%{http_code}' -X POST \
-              -H 'User-Agent: jfeliciano-dev.github.io race-to-max' \
-              "https://api.wiseoldman.net/v2/players/$enc")
+            for attempt in 1 2 3; do
+              code=$(curl -s -o /tmp/wom.json -w '%{http_code}' -X POST \
+                -H 'User-Agent: jfeliciano-dev.github.io race-to-max' \
+                "https://api.wiseoldman.net/v2/players/$enc")
+              # The OSRS hiscores sometimes refuse connections (5xx); wait and retry.
+              [ "$code" -ge 500 ] || break
+              sleep 30
+            done
             msg=$(jq -r '.message // empty' /tmp/wom.json 2>/dev/null)
             echo "$name -> HTTP $code ${msg}"
             # Wise Old Man rate-limits anonymous requests; space them out.
