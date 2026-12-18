@@ -115,7 +115,12 @@
     }
     const job = queue.then(async () => {
       let res = await fetch(API + path);
-      if (res.status === 429) { await sleep(8000); res = await fetch(API + path); }
+      // Rate-limited: wait (honouring Retry-After when given) and try up to 3 more times.
+      for (let tries = 0; res.status === 429 && tries < 3; tries++) {
+        const ra = Number(res.headers.get('retry-after'));
+        await sleep(ra > 0 ? Math.min(ra, 60) * 1000 : 15000);
+        res = await fetch(API + path);
+      }
       await sleep(250); // be polite: Wise Old Man rate-limits anonymous requests
       if (!res.ok) {
         let msg = 'HTTP ' + res.status;
