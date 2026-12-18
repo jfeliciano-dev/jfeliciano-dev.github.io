@@ -24,6 +24,8 @@ If you'd rather use another repo name (for example `osrs-race`), the site goes l
 - If someone isn't on Wise Old Man yet, the page shows a **Start tracking** button that adds them there.
 
 ## Notes
-- Data is cached in the browser for 10 minutes. The **Update** button on a card asks Wise Old Man to pull fresh hiscores (it allows about once a minute per player).
+- **Hourly auto-update:** the GitHub Action in `.github/workflows/update-hiscores.yml` asks Wise Old Man to pull fresh hiscores for everyone in `racers.json` every hour. You can also run it by hand from the repo's **Actions** tab ("Run workflow"). GitHub pauses scheduled workflows after 60 days without any commits to the repo. If that happens, re-enable it from the Actions tab.
+- An open page reloads its data once an hour. Otherwise data is cached in the browser for 10 minutes. The **Update** button on a card still triggers an update right away (Wise Old Man allows about once a minute per player).
+- **Max ETA** = time to max ÷ EHP per day earned toward max over the last 12 months, using as much history as Wise Old Man has. XP earned past 99 isn't counted. Players with less than 14 days of tracking don't get an ETA yet.
 - Day and year gains are only loaded after you open a skill, which keeps the page under Wise Old Man's anonymous rate limit even with several racers.
 - Add `?demo=1` to the URL to preview the layout with made-up numbers.

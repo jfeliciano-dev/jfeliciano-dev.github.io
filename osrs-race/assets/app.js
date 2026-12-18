@@ -698,6 +698,19 @@
     else state.racers = (state.config.racers || []).slice();
 
     loadAll();
+    lastLoad = Date.now();
+
+    // Hiscores are refreshed hourly by a GitHub Action; an open page picks up the new data on its own.
+    if (!DEMO) {
+      setInterval(() => {
+        if (!document.hidden && Date.now() - lastLoad >= AUTO_REFRESH_MS) { lastLoad = Date.now(); loadAll(true); }
+      }, 60 * 1000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && Date.now() - lastLoad >= AUTO_REFRESH_MS) { lastLoad = Date.now(); loadAll(true); }
+      });
+    }
   }
+  let lastLoad = 0;
+  const AUTO_REFRESH_MS = 60 * 60 * 1000;
   boot();
 })();

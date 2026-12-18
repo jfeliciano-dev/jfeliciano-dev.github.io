@@ -1,0 +1,38 @@
+name: Update OSRS hiscores on Wise Old Man
+
+# Every hour, ask Wise Old Man to pull fresh hiscores for everyone in osrs-race/racers.json,
+# so the race page always has recent data without anyone pressing "Update".
+on:
+  schedule:
+    - cron: '17 * * * *'   # hourly, at :17 (GitHub delays jobs scheduled on the hour)
+  workflow_dispatch:        # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-hiscores
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: osrs-race/racers.json
+          sparse-checkout-cone-mode: false
+
+      - name: Update each racer
+        run: |
+          jq -r '.racers[]' osrs-race/racers.json | while IFS= read -r name; do
+            enc=$(jq -rn --arg n "$name" '$n | ascii_downcase | @uri')
+            code=$(curl -s -o /tmp/wom.json -w '%{http_code}' -X POST \
+              -H 'User-Agent: jfeliciano-dev.github.io race-to-max' \
+              "https://api.wiseoldman.net/v2/players/$enc")
+            msg=$(jq -r '.message // empty' /tmp/wom.json 2>/dev/null)
+            echo "$name -> HTTP $code ${msg}"
+            # Wise Old Man rate-limits anonymous requests; space them out.
+            sleep 6
+          done
