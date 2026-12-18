@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Race to Max · OSRS</title>
+  <meta name="description" content="Old School RuneScape race to max: live XP, hours left at EHP rates, and daily, weekly and yearly gains.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <div>
+        <p class="eyebrow">Old School RuneScape</p>
+        <h1 id="site-title">Race to Max</h1>
+        <p class="goal-line" id="goal-line">First to 99 in every skill</p>
+      </div>
+      <div class="masthead-actions">
+        <button class="btn ghost" id="refresh-btn" title="Reload data from Wise Old Man">↻ Refresh</button>
+        <span class="updated" id="updated-at"></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section aria-labelledby="overview-h">
+      <div class="section-head">
+        <h2 id="overview-h">Overview</h2>
+        <p class="muted" id="race-summary"></p>
+      </div>
+      <div class="racer-grid" id="racer-grid">
+        <div class="loading">Loading racers…</div>
+      </div>
+    </section>
+
+    <section aria-labelledby="skills-h">
+      <div class="section-head">
+        <h2 id="skills-h">Skills</h2>
+        <p class="muted">Pick a skill to see XP left, hours left at popular (EHP) rates, and recent gains.</p>
+      </div>
+      <div class="skill-grid" id="skill-grid"></div>
+      <div class="skill-panel" id="skill-panel" hidden></div>
+    </section>
+
+    <section aria-labelledby="racers-h" class="manage">
+      <div class="section-head">
+        <h2 id="racers-h">Racers</h2>
+        <p class="muted">Add anyone tracked on Wise Old Man. Racers you add here are saved in this browser. To add someone for everyone, put their name in <code>racers.json</code>.</p>
+      </div>
+      <form id="add-form" class="add-form" autocomplete="off">
+        <input id="add-input" type="text" maxlength="12" placeholder="OSRS username" aria-label="OSRS username" required>
+        <button class="btn" type="submit">Add racer</button>
+        <button class="btn ghost" type="button" id="share-btn" title="Copy a link with this exact list of racers">Copy share link</button>
+        <button class="btn ghost" type="button" id="reset-btn">Reset to default</button>
+      </form>
+      <p class="form-msg" id="form-msg" role="status"></p>
+      <ul class="chip-list" id="chip-list"></ul>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <p>Data from <a href="https://wiseoldman.net" target="_blank" rel="noopener">Wise Old Man</a>. "Hours left" uses Wise Old Man's EHP rates (main accounts), which are the commonly quoted efficient rates. Skills that are mostly trained by bonus XP (such as Hitpoints) don't have their own rate. Each racer's total comes from Wise Old Man's time-to-max, which includes that bonus XP.</p>
+  </footer>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>
