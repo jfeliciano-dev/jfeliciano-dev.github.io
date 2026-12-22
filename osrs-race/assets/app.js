@@ -66,7 +66,8 @@
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const nf = new Intl.NumberFormat('en-US');
   const colorOf = (name) => COLORS[state.racers.findIndex((r) => keyOf(r) === keyOf(name)) % COLORS.length] || COLORS[0];
-  const iconUrl = (skill) => `https://oldschool.runescape.wiki/images/${cap(skill)}_icon.png`;
+  // The wiki names this skill "Runecraft"; Wise Old Man calls it "runecrafting".
+  const iconUrl = (skill) => `https://oldschool.runescape.wiki/images/${skill === 'runecrafting' ? 'Runecraft' : cap(skill)}_icon.png`;
   const iconImg = (skill) => `<img src="${iconUrl(skill)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`;
 
   function fmtXp(n) {
