@@ -4,7 +4,8 @@ A live race-to-max tracker for Old School RuneScape. It runs entirely in the bro
 
 ## What it shows
 - **Overview card for each racer:** progress to max, total level, 99s, time to max at EHP rates, an estimated max date at the past week's pace, and XP and EHP for the last 7 days.
-- **Currently working on:** the skill with the most EHP gained in the last 7 days, plus the next few.
+- **Currently working on:** the skill with the most EHP gained in the last 7 days, plus the next few. Skills already at 99 are left out.
+- **Recently maxed:** 99s reached in the last 30 days are highlighted in gold on the card and in the skill grid (dates come from Wise Old Man achievements).
 - **Skill buttons:** every racer's level in each skill. Click a skill to compare XP left to 99, hours left at Wise Old Man's EHP rates (including the current popular method and its XP/hr), and gains for the last day, week and year with a per-day average.
 
 ## Publish at https://jfeliciano-dev.github.io

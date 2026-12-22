@@ -10,6 +10,7 @@
   const MAX_XP = 13034431; // level 99
   const CACHE_MIN = 10;     // minutes to cache player data
   const RATES_CACHE_H = 24;
+  const RECENT_99_DAYS = 30; // how long a new 99 stays highlighted
   const MIN_PACE_DAYS = 14; // need at least this much tracked history before projecting a max date
   const STORE_KEY = 'rtm.racers';
   const COLORS = ['#e8b64c', '#5fb0e8', '#6fcf6a', '#e2695a', '#b88cf0', '#f08cc4', '#4fd1c5', '#f0a35e'];
@@ -223,6 +224,7 @@
     if (week) {
       names.forEach((s) => {
         const g = week[s]; if (!g) return;
+        if (sk[s].experience >= MAX_XP) return; // already 99: not "working on" it toward max
         const ehp = g.ehp ? g.ehp.gained : 0; const xp = g.experience ? g.experience.gained : 0;
         if (ehp > 0 || xp > 0) focus.push({ skill: s, ehp, xp });
       });
@@ -252,7 +254,29 @@
       n: names.length, maxed, totalLevel, maxTotal: names.length * 99,
       pct: capped / (names.length * MAX_XP), ttm, ehpWeek, xpWeek, weekSpan, daysToMax, daysToMaxWeek, pace, focus,
       totalXp: sk.overall ? sk.overall.experience : null, hasWeek: !!week, hasYear: yr !== undefined,
+      recent99: recent99s(p),
     };
+  }
+
+  // 99s reached in the last RECENT_99_DAYS days, newest first, from Wise Old Man achievements.
+  // Achievements earned before tracking began carry a 1970 placeholder date and are skipped.
+  function recent99s(p) {
+    if (!Array.isArray(p.achievements)) return [];
+    const cutoff = Date.now() - RECENT_99_DAYS * 864e5;
+    return p.achievements
+      .filter((a) => /^99 /.test(a.name) && state.skills.includes(a.metric))
+      .map((a) => ({ skill: a.metric, at: new Date(a.createdAt).getTime(), accuracy: a.accuracy }))
+      .filter((a) => a.at > cutoff && new Date(a.at).getUTCFullYear() > 1971)
+      .sort((a, b) => b.at - a.at);
+  }
+  function when99(r) {
+    // accuracy = ms between the two hiscores snapshots around the level-up; if wide, it's "by" that date.
+    const d = new Date(r.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return (r.accuracy && r.accuracy > 3 * 864e5 ? 'by ' : '') + d;
+  }
+  function recentSet(name) {
+    const p = state.players[keyOf(name)];
+    return new Map(p ? recent99s(p).map((r) => [r.skill, r]) : []);
   }
 
   // How many days a gains window really covers (first to last hiscores snapshot inside it).
@@ -320,7 +344,7 @@
       const top = s.focus[0];
       let working;
       if (!s.hasWeek) working = '<p class="muted">Loading recent gains…</p>';
-      else if (!top) working = '<p class="muted">No XP gained in the last 7 days.</p>';
+      else if (!top) working = `<p class="muted">${s.xpWeek > 0 ? 'Only skills already at 99 trained in the last 7 days.' : 'No XP gained in the last 7 days.'}</p>`;
       else {
         const lvl = skillsOf(p)[top.skill].level;
         working = `<div class="focus-main" data-skill="${top.skill}" title="Open ${cap(top.skill)}">
@@ -360,6 +384,8 @@
           <div class="stat"><div class="k">XP · 7 days</div><div class="v">${s.hasWeek ? fmtXp(s.xpWeek) : '…'}</div><div class="s">${wkNote || (perDay(s.xpWeek) != null ? fmtXp(perDay(s.xpWeek)) + ' / day' : '')}</div></div>
           <div class="stat"><div class="k">EHP · 7 days</div><div class="v">${s.hasWeek ? s.ehpWeek.toFixed(1) : '…'}</div><div class="s">${wkNote || (perDay(s.ehpWeek) != null ? perDay(s.ehpWeek).toFixed(1) + ' h / day' : '')}</div></div>
         </div>
+        ${s.recent99.length ? `<div class="recent99"><h3>Recently maxed</h3><div class="r99-list">${s.recent99.map((r) =>
+          `<button class="r99" data-skill="${r.skill}" title="Open ${cap(r.skill)}">${iconImg(r.skill)}<span><strong>99 ${cap(r.skill)}</strong><small>${when99(r)} · ${ago(new Date(r.at).toISOString())}</small></span></button>`).join('')}</div></div>` : ''}
         <div class="working"><h3>Currently working on</h3>${working}</div>
         <p class="muted" style="font-size:11px;margin:12px 0 0;display:flex;justify-content:space-between;align-items:center;gap:8px">
           <span>Hiscores synced ${ago(d.updatedAt)}</span>
@@ -386,7 +412,8 @@
         const sk = skillsOf(state.players[keyOf(name)]);
         if (!sk || !sk[s]) return '';
         const lvl = sk[s].level; const maxed = sk[s].experience >= MAX_XP;
-        return `<span class="lvl-dot${maxed ? ' maxed' : ''}" style="--accent:${colorOf(name)}" title="${esc(name)}">${lvl}</span>`;
+        const r = recentSet(name).get(s);
+        return `<span class="lvl-dot${maxed ? ' maxed' : ''}${r ? ' recent' : ''}" style="--accent:${colorOf(name)}" title="${esc(name)}${r ? ' · new 99 ' + when99(r) : ''}">${lvl}</span>`;
       }).join('');
       return `<button class="skill-btn" data-skill="${s}" aria-pressed="${state.selectedSkill === s}">
         ${iconImg(s)}<span><span class="sb-name">${cap(s)}</span><span class="sb-levels">${dots}</span></span></button>`;
@@ -448,6 +475,7 @@
         <dl class="kv">
           <dt>Experience</dt><dd title="${nf.format(exp)}">${nf.format(exp)}</dd>
           <dt>XP left to 99</dt><dd>${left === 0 ? (exp > MAX_XP ? '<span class="maxed-tag">+' + fmtXp(exp - MAX_XP) + ' past 99</span>' : '<span class="maxed-tag">Maxed</span>') : nf.format(left)}</dd>
+          ${recentSet(name).get(s) ? `<dt>Hit 99</dt><dd><span class="maxed-tag">🎉 ${when99(recentSet(name).get(s))}</span></dd>` : ''}
           <dt>Hours left (EHP rates)</dt><dd>${hoursHtml}</dd>
           <dt>Skill EHP so far</dt><dd>${sk[s].ehp != null ? sk[s].ehp.toFixed(1) + ' h' : '—'}</dd>
         </dl>
@@ -506,6 +534,14 @@
     renderAll();
   }
 
+  async function loadAchievements(name, force = false) {
+    const p = state.players[keyOf(name)];
+    if (!p || !p.details || DEMO) return;
+    try { p.achievements = await apiGet(`/players/${encodeURIComponent(keyOf(name))}/achievements`, 30, force); }
+    catch (_) { p.achievements = null; }
+    renderOverview(); renderSkillGrid(); renderSkillPanel();
+  }
+
   async function loadExtraGains(force = false) {
     // Day and year gains are only fetched once someone opens a skill, to stay under the API rate limit.
     for (const name of state.racers) {
@@ -535,6 +571,8 @@
     renderAll();
     await loadRates();
     for (const name of state.racers) await loadPlayer(name, force);
+    // Achievements (for "Recently maxed") load after every card has its main stats.
+    for (const name of state.racers) await loadAchievements(name, force);
     if (state.selectedSkill) loadExtraGains(force);
     $('#updated-at').textContent = 'Loaded ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     if (!state.selectedSkill) autoSelect();
@@ -573,6 +611,7 @@
     msg(`Added ${name}.`, 'good');
     renderAll();
     await loadPlayer(name);
+    await loadAchievements(name, true);
     if (state.selectedSkill) loadExtraGains();
   }
 
@@ -590,6 +629,7 @@
       await apiPost(`/players/${encodeURIComponent(keyOf(name))}`);
       clearCacheFor(name);
       await loadPlayer(name, true);
+      await loadAchievements(name, true);
     } catch (e) {
       const p = state.players[keyOf(name)];
       p.error = `Couldn’t start tracking ${name}: ${e.message}. Check the spelling, or that they’re on the hiscores.`;
@@ -608,6 +648,7 @@
     clearCacheFor(name);
     const p = state.players[keyOf(name)]; if (p) p.gains = {};
     await loadPlayer(name, true);
+    await loadAchievements(name, true);
     if (state.selectedSkill) loadExtraGains(true);
   }
 
@@ -672,6 +713,7 @@
     skills.overall = { metric: 'overall', experience: total, level: lv, rank: 0, ehp: ehpSum };
     wk.overall = sumG(wk); dy.overall = sumG(dy); yr.overall = sumG(yr);
     return {
+      achievements: DEFAULT_SKILLS.filter((s) => skills[s].experience >= MAX_XP).slice(0, 2).map((s, i) => ({ name: '99 ' + cap(s), metric: s, createdAt: new Date(Date.now() - (i ? 45 * 864e5 : (1 + r() * 10) * 864e5)).toISOString(), accuracy: 36e5 })),
       details: { username: keyOf(name), displayName: name, ttm, ehp: ehpSum, updatedAt: new Date(Date.now() - r() * 864e5).toISOString(), latestSnapshot: { data: { skills } } },
       gains: {
         week: { startsAt: new Date(Date.now() - 7 * 864e5).toISOString(), endsAt: new Date().toISOString(), data: { skills: wk } },

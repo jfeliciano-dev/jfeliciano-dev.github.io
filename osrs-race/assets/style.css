@@ -152,3 +152,19 @@ table.gains th { color: var(--muted); font-weight: 600; font-size: 11px; text-tr
   .stat-row { grid-template-columns: repeat(2, 1fr); }
   .racer-grid { grid-template-columns: 1fr; }
 }
+
+/* Recently maxed */
+.recent99 { border-top: 1px solid var(--line); padding-top: 12px; margin-bottom: 12px; }
+.recent99 h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--gold); font-weight: 600; }
+.r99-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.r99 {
+  display: flex; align-items: center; gap: 8px; text-align: left; cursor: pointer; font: inherit; color: var(--text);
+  background: linear-gradient(180deg, rgba(255,215,122,.18), rgba(232,182,76,.08));
+  border: 1px solid var(--gold); border-radius: 8px; padding: 6px 10px;
+  box-shadow: 0 0 0 1px rgba(255,215,122,.15), 0 0 14px rgba(232,182,76,.25);
+}
+.r99:hover { background: rgba(255,215,122,.25); }
+.r99 img { width: 22px; height: 22px; image-rendering: pixelated; }
+.r99 strong { display: block; font-size: 14px; color: var(--gold-2); line-height: 1.2; }
+.r99 small { display: block; font-size: 11px; color: var(--muted); }
+.lvl-dot.recent { background: var(--gold); color: #1b1408; }
