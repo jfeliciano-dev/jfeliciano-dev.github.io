@@ -206,8 +206,8 @@
 	<div class="episode-entry"><strong>Episodes 24-25</strong> —  8/30/2025</div>
 	<div class="episode-entry"><strong>Episode  26</strong> —  9/1/2025</div>
 	<div class="episode-entry"><strong>Episodes 27-28</strong> —  9/2/2025</div>
-	<div class="episode-entry"><strong>Episodes 29-30</strong> —  9/4/2025</div>
-	<div class="episode-entry"><strong>Episodes 31-34</strong> —  9/3/2025</div>
+	<div class="episode-entry"><strong>Episodes 29-30</strong> —  9/3/2025</div>
+	<div class="episode-entry"><strong>Episodes 31-34</strong> —  9/4/2025</div>
 	<div class="episode-entry"><strong>Episodes 35-38</strong> —  9/9/2025</div>
 	<div class="episode-entry"><strong>Episodes 39-40</strong> —  9/13/2025</div>
 	<div class="episode-entry"><strong>Episode 41</strong> —  9/14/2025</div>
@@ -221,6 +221,7 @@
 	<div class="episode-entry"><strong>Episode 67-70</strong> —  9/24/2025</div>
 	<div class="episode-entry"><strong>Episode 71-80</strong> —  9/25/2025</div>
 	<div class="episode-entry"><strong>Episode 81-93</strong> —  9/28/2025</div>
+	<div class="episode-entry"><strong>Episodes 94-95</strong> —  9/30/2025</div>
 	
 	
   </div>
@@ -240,7 +241,7 @@
 
   <!-- Wano Progress Bar -->
   <div class="progress-container">
-    <div class="progress-label">Watching Episode <span id="current-ep">4</span> of 95</div>
+    <div class="progress-label" id="progress-label">Watching Episode <span id="current-ep">4</span> of 95</div>
     <div class="progress-bar">
       <div class="progress-fill" id="progress-bar">0%</div>
     </div>
@@ -278,15 +279,18 @@
     // Wano progress
     const wanoStartEp = 1;
     const wanoEndEp = 95;
-    const currentWanoEp = 94 ; // 👈 Update only this number
+    const currentWanoEp = 95; // 👈 Update only this number
 
     const wanoProgress = ((currentWanoEp - wanoStartEp) / (wanoEndEp - wanoStartEp)) * 100;
     document.getElementById('progress-bar').style.width = `${wanoProgress}%`;
     document.getElementById('progress-bar').textContent = `${Math.floor(wanoProgress)}%`;
     document.getElementById('current-ep').textContent = currentWanoEp;
+    if (currentWanoEp >= wanoEndEp) {
+      document.getElementById('progress-label').textContent = `Finished! All ${wanoEndEp} episodes watched`;
+    }
 
     // Last updated 👈 Change this when you update the episode
-    document.getElementById('last-updated').textContent = 'Last updated: 9/29/2025 9:04 AM';
+    document.getElementById('last-updated').textContent = 'Last updated: 9/30/2025';
 
     // Audio controls
     const audio = document.getElementById('wano-audio');
